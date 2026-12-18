@@ -16,7 +16,7 @@ python main.py --check-assets
 python main.py
 ```
 
-`--check-config` checks the configuration and required paths without opening weights. `--check-assets` checks historical file identities, basin cohorts, scaling and checkpoints on CPU. The regular entry point uses CUDA for training and replay. Run `development` to produce a source-domain development lock. Run `full` with an approved development lock and compatible engine to train the configured models, freeze their selection and evaluate target basins. Use independent output directories for different protocols.
+`--check-config` checks the configuration and required paths without opening weights. `--check-assets` checks historical file identities, basin cohorts, scaling and checkpoints on CPU. The regular entry point uses CUDA for training and replay. Run `development` to produce a source-domain development lock. Run `full` with an approved development lock and the accepted CUDA backend to train the configured models, freeze their selection and evaluate target basins. Use independent output directories for different protocols.
 
 ## External inputs
 
@@ -30,9 +30,10 @@ All paths are relative to the JSON file unless absolute. The repository does not
 | `TARGET_WINDOWS`, `SPATIAL`, `STATIONS`, `SPATIAL_ALGORITHM_SOURCE` | Target evaluation windows, spatial exclusion audit, station metadata and the trusted source of the spatial and runoff quality rules. |
 | `RAW`, `RAW_ALTERNATE`, `HYSETS_BOUNDARY_REFERENCE`, `HYSETS_CRS_REFERENCE`, `HYSETS_REFERENCE_DROPBOX_HASH` | Boundary archives, their CRS reference and checksum. They support spatial auditing. |
 | `RESULT`, `HISTORICAL_DEVELOPMENT`, `DEVELOPMENT_SPLIT`, `DEVELOPMENT_SPLIT_SHA256` | Output directory, optional historical replay directory, and source development split with its checksum. |
-| `APPROVED_DEVELOPMENT`, `APPROVED_LOCK_SHA256`, `ENGINE_ROOT` | Required in full mode. An approved development run directory containing its lock and identity files, the lock digest, and the external CUDA backend directory containing `engine.py`, its build sources, and the approved backend plan. |
+| `APPROVED_DEVELOPMENT`, `APPROVED_LOCK_SHA256` | Required in full mode. The approved development run directory and the digest of its lock file. |
+| `ENGINE_ROOT` | Optional override for a compatible engine directory. The bundled `acceleration/` source is used by default. |
 
-The historical model and spatial audit loaders execute supplied Python source. Point them at trusted, compatible research code with its matching archives. The external CUDA backend is required for full mode. Point the backend's configured model root at this checkout, then regenerate its accepted backend plan for these source files and the intended GPU and runtime. Generate the development lock with this checkout as well. The full-mode runner verifies both identities before starting training. This repository contains the experiment driver and does not redistribute the separate engine or its build artifacts.
+The historical model and spatial audit loaders execute supplied Python source. Point them at trusted, compatible research code with its matching archives. The bundled [CUDA acceleration component](acceleration/README.md) provides the fused forward and backward kernels and C++ bindings. Compile it locally and supply a compatible external backend acceptance plan for the exact source, GPU and runtime. Generate the development lock with this checkout as well. Use `python main.py --check-backend` to verify the binary and plan before full training.
 
 ### Run settings
 

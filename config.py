@@ -22,7 +22,8 @@ PATHS = (
     "RESULT", "HISTORICAL_DEVELOPMENT", "DEVELOPMENT_SPLIT", "RAW", "RAW_ALTERNATE",
     "HYSETS_BOUNDARY_REFERENCE",
 )
-FULL_PATHS = ("APPROVED_DEVELOPMENT", "ENGINE_ROOT")
+FULL_PATHS = ("APPROVED_DEVELOPMENT",)
+OPTIONAL_PATHS = ("ENGINE_ROOT",)
 WINDOWS = ("COMMON_HISTORY", "PRIMARY", "SECOND", "TRAIN", "VALIDATION")
 COUNTS = (
     "WARMUP_DAYS", "US_COUNT", "FIVE_COUNT", "FULL_SOURCE_COUNT", "CACHE_WINDOWS", "CPU_WORKERS",
@@ -60,12 +61,13 @@ def settings():
     if full:
         required.update((*FULL_PATHS, *FULL_OPTIONS))
     missing = sorted(required - values.keys())
-    unknown = sorted(values.keys() - required - set((*FULL_PATHS, *FULL_OPTIONS)))
+    unknown = sorted(values.keys() - required - set((*FULL_PATHS, *FULL_OPTIONS, *OPTIONAL_PATHS)))
     if missing or unknown:
         raise ValueError(f"External configuration fields missing={missing}, unknown={unknown}")
-    for key in (*PATHS, *FULL_PATHS):
+    for key in (*PATHS, *FULL_PATHS, *OPTIONAL_PATHS):
         if key in values:
             values[key] = (path.parent / values[key]).resolve()
+    values.setdefault("ENGINE_ROOT", ROOT / "acceleration")
     for key in WINDOWS:
         first, last = values[key]
         if date.fromisoformat(first) > date.fromisoformat(last):
@@ -111,7 +113,7 @@ def __getattr__(name):
     if name == "QUALITY_CSV":
         manifest = settings()["DATA_MANIFEST"]
         return (manifest.parent / read_manifest("DATA_MANIFEST")["quality_file"]).resolve()
-    if name in (*PATHS, *FULL_PATHS, *WINDOWS, *COUNTS, *NUMBERS, *OPTIONS, *FULL_OPTIONS, "MODELS"):
+    if name in (*PATHS, *FULL_PATHS, *OPTIONAL_PATHS, *WINDOWS, *COUNTS, *NUMBERS, *OPTIONS, *FULL_OPTIONS, "MODELS"):
         return settings()[name]
     raise AttributeError(name)
 

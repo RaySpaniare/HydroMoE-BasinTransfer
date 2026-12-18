@@ -19,3 +19,10 @@ outputs/
 results/
 checkpoints/
 build/
+*.dll
+*.lib
+*.obj
+*.o
+*.pdb
+.ninja_*
+build.ninja

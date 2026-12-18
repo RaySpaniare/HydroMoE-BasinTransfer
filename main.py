@@ -52,6 +52,19 @@ def method_identity(code=None):
                           station_metadata=identity(cfg.STATIONS), development_split=identity(cfg.DEVELOPMENT_SPLIT)))
 
 
+def checked_backend(assets):
+    """为当前检出目录加载已验收的加速后端执行计划。"""
+    sys.path.insert(0, str(cfg.ENGINE_ROOT))
+    import engine
+
+    model_root = getattr(engine, "MODEL_ROOT", None)
+    if model_root is None:
+        model_root = engine.config.MODEL
+    if model_root.resolve() != cfg.ROOT:
+        raise ProtocolError('The selected engine acceptance must refer to this checkout.')
+    return engine.load_production_plan(assets)
+
+
 class Execution:
     def __init__(self):
         if not torch.cuda.is_available():
@@ -77,13 +90,7 @@ class Execution:
         self.method = method_identity(self.actual_code)
         self.backend_plan = None
         if cfg.RUN_MODE == 'full':
-            engine_root = cfg.ENGINE_ROOT
-            sys.path.insert(0,str(engine_root))
-            import engine
-            # 禁止把针对原研究目录生成的 CUDA 验收误用于本发布源码。
-            if engine.config.MODEL.resolve() != cfg.ROOT:
-                raise ProtocolError('Set the external engine model root to this checkout and regenerate backend acceptance.')
-            self.backend_plan = engine.load_production_plan(self.assets)
+            self.backend_plan = checked_backend(self.assets)
         input_paths = (cfg.SOURCE, cfg.SPATIAL, cfg.STATIONS, cfg.TARGET_WINDOWS, cfg.DATA_MANIFEST,
                        cfg.TARGET_MANIFEST, cfg.QUALITY_CSV, cfg.US, cfg.DEVELOPMENT_SPLIT)
         if cfg.RUN_MODE == 'full':
@@ -642,16 +649,24 @@ def main():
     parser = argparse.ArgumentParser(description="HydroMoE Basin Transfer")
     parser.add_argument("--check-config", action="store_true", help="Check required external files without training.")
     parser.add_argument("--check-assets", action="store_true", help="Verify the historical assets and checkpoint identities on CPU.")
+    parser.add_argument("--check-backend", action="store_true", help="Verify the CUDA backend, binary and acceptance record without training.")
     args = parser.parse_args()
     mode = cfg.check_inputs()
     if args.check_config:
         print(f"OK external configuration and required paths, mode={mode}")
         return
-    if args.check_assets:
+    if args.check_assets or args.check_backend:
         assets = Assets()
         if assets.errors:
             raise ProtocolError(f"Historical asset verification failed: {assets.errors}")
         print(f"OK historical assets, stations={len(assets.cohort)}")
+        if args.check_backend:
+            if mode != "full" or not torch.cuda.is_available():
+                raise ProtocolError("Backend verification requires full mode and a CUDA device.")
+            torch.backends.cuda.matmul.allow_tf32 = False
+            torch.backends.cudnn.allow_tf32 = False
+            checked_backend(assets)
+            print("OK CUDA backend and acceptance identities")
         return
     job=Execution()
     with (job.root / 'execution.log').open('a', encoding='utf-8', buffering=1) as log:
